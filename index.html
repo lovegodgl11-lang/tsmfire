@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Untitled Project</title><meta name="title" content="Untitled Project"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
+  "imports": {}
+}</script></head><body>
+
+
+&nbsp; &nbsp; <meta charset="UTF-8">
+&nbsp; &nbsp; <meta name="viewport" content="width=device-width, initial-scale=1.0">
+&nbsp; &nbsp; <title>Order Status</title>
+&nbsp; &nbsp; <script src="https://cdn.tailwindcss.com"></script>
+&nbsp; &nbsp; <style>
+        body { font-family: sans-serif; background-color: #f3f4f6; }
+        .container { max-width: 600px; margin: auto; padding: 20px; }
+        .card { background-color: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); }
+        input, select, textarea { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 15px; }
+        .btn { padding: 10px; background-color: #3b82f6; color: white; border-radius: 8px; border: none; cursor: pointer; transition: background-color 0.2s; }
+        .btn:hover { background-color: #2563eb; }
+        .message { padding: 12px; border-radius: 8px; margin-top: 15px; text-align: center; }
+        .success { background-color: #dcfce7; color: #16a34a; }
+        .error { background-color: #fee2e2; color: #dc2626; }
+        .status-badge { padding: 5px 10px; border-radius: 5px; font-weight: bold; }
+        .pending { background-color: #fef3c7; color: #b45309; }
+        .completed { background-color: #dcfce7; color: #16a34a; }
+    </style>
+
+
+&nbsp; &nbsp; <div class="container">
+&nbsp; &nbsp; &nbsp; &nbsp; <div class="card">
+&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; <h1 class="text-2xl font-bold mb-4 text-center">Order Status</h1>
+&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; <div class="space-y-4">
+&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; <input type="text" id="order-no" placeholder="Enter Order No. or Mobile No.">
+&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; <button onclick="checkStatus()" class="btn w-full">Check Status</button>
+&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; </div>
+&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; <div id="status-message" class="message" style="display:none;"></div>
+&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; <div id="status-result" class="mt-4"></div>
+&nbsp; &nbsp; &nbsp; &nbsp; </div>
+&nbsp; &nbsp; </div>
+
+&nbsp; &nbsp; <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+&nbsp; &nbsp; <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+&nbsp; &nbsp; <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDSY4IQPsBKVF8Zx1wQQxhtwrhrtWSyB64",
+            authDomain: "tailor-manager-b630c.firebaseapp.com",
+            databaseURL: "https://tailor-manager-b630c-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "tailor-manager-b630c",
+            storageBucket: "tailor-manager-b630c.firebasestorage.app",
+            messagingSenderId: "175667998044",
+            appId: "1:175667998044:web:042f6c6abb00f89a036599"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        async function checkStatus() {
+            const input = document.getElementById('order-no').value.trim();
+            const resultDisplay = document.getElementById('status-result');
+            const messageDisplay = document.getElementById('status-message');
+            
+            resultDisplay.innerHTML = '';
+            messageDisplay.style.display = 'block';
+            messageDisplay.className = 'message';
+            messageDisplay.innerHTML = 'Searching for order...';
+            
+            if (!input) {
+                messageDisplay.className = 'message error';
+                messageDisplay.innerHTML = 'Please enter an Order No. or Mobile No.';
+                return;
+            }
+
+            try {
+                let orderData = null;
+
+                // Search by Order No. first
+                const orderSnapshot = await db.collection('Orders').where('Order No.', '==', input).get();
+                if (!orderSnapshot.empty) {
+                    orderData = orderSnapshot.docs[0].data();
+                }
+
+                // If no order found by Order No., search by Mobile No.
+                if (!orderData) {
+                    const mobileSnapshot = await db.collection('Orders').where('mobile', '==', input).get();
+                    if (!mobileSnapshot.empty) {
+                        orderData = mobileSnapshot.docs[0].data();
+                    }
+                }
+
+                if (orderData) {
+                    const statusClass = orderData['Is Complete'] === 'Completed' ? 'completed' : 'pending';
+                    messageDisplay.className = 'message success';
+                    messageDisplay.innerHTML = 'Order found!';
+                    
+                    resultDisplay.innerHTML = `
+                        <div class="card mt-4">
+                            <h2 class="text-xl font-bold">${orderData['Client Name']}</h2>
+                            <p class="text-gray-600">Order No.: ${orderData['Order No.']}</p>
+                            <p class="text-gray-600">Order Type: ${orderData['Order Type']}</p>
+                            <p class="text-gray-600">Delivery Date: ${orderData['Delivery Date']}</p>
+                            <div class="mt-2">
+                                <span class="status-badge ${statusClass}">Status: ${orderData['Is Complete']}</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    messageDisplay.className = 'message error';
+                    messageDisplay.innerHTML = 'No matching order found. Please check the details.';
+                    resultDisplay.innerHTML = '';
+                }
+
+            } catch (error) {
+                console.error("Error checking status:", error);
+                messageDisplay.className = 'message error';
+                messageDisplay.innerHTML = 'An unexpected error occurred. Please try again later.';
+            }
+        }
+    </script>
+
+<script src="./script.js"></script></body></html>
